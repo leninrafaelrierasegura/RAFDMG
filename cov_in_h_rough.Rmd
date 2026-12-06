@@ -1,0 +1,313 @@
+---
+title: "Convergence in 𝘩 (rough data)"
+date: "Last modified: `r format(Sys.time(), '%d-%m-%Y.')`"
+output:
+  html_document:
+    mathjax: "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"
+    highlight: pygments
+    theme: flatly
+    code_folding: show # class.source = "fold-hide" to hide code and add a button to show it
+    df_print: paged
+    toc: true
+    toc_float:
+      collapsed: true
+      smooth_scroll: true
+    number_sections: true
+    fig_caption: true
+    code_download: true
+    css: visual.css
+    self_contained: true
+always_allow_html: true
+bibliography:
+  - references.bib
+  - grateful-refs.bib
+---
+
+```{r cov-in-h-rough-as-in-mat-report-setup, eval = TRUE, error = FALSE, purl = FALSE}
+# Add copy buttons to code blocks in the rendered HTML
+if (knitr::is_html_output()) {
+  source(here::here("clipboard.R"), local = TRUE)
+  clipboard
+}
+
+# Set the seed and defaults for the remaining chunks
+set.seed(1982)
+knitr::opts_chunk$set(
+  message = FALSE,
+  warning = FALSE,
+  echo = TRUE,
+  include = TRUE,
+  eval = FALSE,
+  cache = FALSE,
+  fig.align = "center",
+  fig.retina = 2,
+  error = TRUE,
+  collapse = FALSE
+)
+
+```
+
+```{css, echo = FALSE, eval = TRUE}
+.custom-box {
+  background-color: #f5f7fa; /* Light grey-blue background */
+  border-color: #e1e8ed; /* Light border color */
+  color: #2c3e50; /* Dark text color */
+  padding: 15px; /* Padding inside the box */
+  border-radius: 5px; /* Rounded corners */
+  margin-bottom: 20px; /* Spacing below the box */
+}
+```
+
+
+
+```{r source-if-updated, eval = TRUE, echo = FALSE, error = FALSE}
+source_if_updated <- function(name) {
+  rmd_file <- here::here(paste0(name, ".Rmd"))
+  r_file <- here::here(paste0(name, ".R"))
+  hash_file <- here::here(paste0(name, ".hash"))
+  envir <- parent.frame()
+
+  new_hash <- digest::digest(file = rmd_file, algo = "md5")
+  old_hash <- if (file.exists(hash_file)) readLines(hash_file, warn = FALSE)
+
+  if (!file.exists(r_file) || !identical(new_hash, old_hash)) {
+    extracted <- tempfile(pattern = ".solver-", tmpdir = dirname(r_file), fileext = ".R")
+    on.exit(unlink(extracted))
+    chunk_options <- knitr::opts_chunk$get()
+    on.exit(knitr::opts_chunk$restore(chunk_options), add = TRUE)
+    knitr::opts_chunk$set(engine = "R")
+    knitr::purl(rmd_file, output = extracted, quiet = TRUE, documentation = 0L)
+    sys.source(extracted, envir = envir)
+    if (!file.rename(extracted, r_file)) stop("Could not save ", r_file)
+    writeLines(new_hash, hash_file)
+  } else {
+    sys.source(r_file, envir = envir)
+  }
+}
+```
+
+```{r setup, eval = TRUE, error = FALSE}
+source_if_updated("funcionality")
+```
+
+```{r libraries, eval = TRUE}
+library(ggplot2)
+```
+
+::: {.custom-box}
+## Problem and data
+:::
+
+We solve $u_t+\nu L^{\alpha/2}u=f$ on the tadpole graph, with
+$L=\kappa^2-\Delta_\Gamma$, $u_0=0$, and time-independent rough forcing
+$$
+f(s,t)=g(s)=\sum_{j=1}^{\infty}j^{-1}\phi_j(s).
+$$
+The mode $\phi_j$ is zero on the stem and equals $\sin(2^j\pi x)$ on
+the loop. Its shifted eigenvalue is $\omega_j=\kappa^2+\pi^2 2^{2j}$.
+On the dyadic mesh $h_J=2^{-J}$, modes $j\geq J$ have zero FEM load,
+so the forcing load uses the modes $j=1,\ldots,J-1$.
+
+We use $\kappa=4$, $\nu=1$, and $T=1$. For each
+$\alpha=0.9,1.0,\ldots,1.7$, we vary $h_J$ over $J\in\{9,8,7,6,5\}$ and
+hold $\tau_0=8\cdot10^{-7}$ and $m_0=14$ fixed.
+We assemble the FEM matrices on the full tadpole graph and advance the
+solution with the same mean-split matrix solver as the smooth studies.
+The initial condition and forcing both have zero spatial mean.
+
+::: {.custom-box}
+## Reference, error, and slope
+:::
+
+With $a_j=\nu\omega_j^{\alpha/2}$, the reference is the truncated exact
+series
+$$
+u_{n_{\mathrm{ref}}}(s,t)=
+\sum_{j=1}^{n_{\mathrm{ref}}}\frac{1-\mathrm e^{-a_jt}}{j a_j}\phi_j(s),
+\qquad n_{\mathrm{ref}}=16.
+$$
+We sample it at the nodes $s_i^\star$ of the reference mesh
+$h_\star=2^{-18}$ and times $t_\ell^\star=\ell\tau_\star$ with
+$\tau_\star=4\cdot10^{-7}$ and $N_\star=T/\tau_\star$. Let
+$\mathbf u^\star(t)=[u_{n_{\mathrm{ref}}}(s_i^\star,t)]_i$
+and $\boldsymbol{\Psi}_{ij}=\psi_h^j(s_i^\star)$. We use the
+right-constant solver state $\mathbf U_{h_J,m}^{k(\ell)}$, where
+$t_\ell^\star\in(t_{k(\ell)-1},t_{k(\ell)}]$, and compute
+$$
+\mathbf d_\ell=\mathbf u^\star(t_\ell^\star)-
+\boldsymbol{\Psi}\mathbf U_{h_J,m}^{k(\ell)},\qquad
+E_{h_J}^2=\tau_\star\sum_{\ell=1}^{N_\star}
+\mathbf d_\ell^\top\mathbf C^\star\mathbf d_\ell,
+$$
+where $\mathbf C^\star$ is the consistent reference mass matrix.
+
+The paper predicts $E_{h_J}\asymp h_J^\alpha/J$ when the temporal and
+rational errors are sufficiently small. We therefore plot $JE_{h_J}$,
+with $J=\log_2(1/h_J)$, and fit
+$\log_{10}(JE_{h_J})=s_{h_J}\log_{10}h_J+b_{h_J}$ by least squares.
+The dashed guides have reference slope $\alpha$.
+
+::: {.custom-box}
+## Parameters
+:::
+
+```{r parameters, eval = TRUE}
+T_final <- 1
+kappa <- 4
+gamma_star <- 1/3
+diffusion <- 1
+alpha_vector <- seq(0.9,1.7,0.1)
+J_vector <- 5:9
+# One solver time step for every alpha and spatial mesh.
+tau_0 <- 8e-7
+m_0 <- 14L
+n_ref <- 16L
+reference_J <- 18L
+tau_star <- 4e-7
+fit_J <- 5:9
+workers <- 9L
+result_name <- "cov_in_h_rough.rds"
+```
+
+::: {.custom-box}
+## Computation
+:::
+
+```{r recompute, eval=FALSE}
+output_file <- here::here("data_files", result_name)
+
+time_grid <- make_time_grid(T_final, tau_0)
+reference_grid <- make_time_grid(T_final, tau_star)
+reference_times <- reference_grid$times[-1L]
+axis <- 2^-J_vector
+reference_modes <- seq_len(n_ref)
+omega <- kappa^2 + pi^2 * 2^(2 * reference_modes)
+
+# Sample the sine modes on the full reference mesh. They vanish on the stem.
+reference_graph <- gets.graph.tadpole(2^-reference_J)
+reference_graph$compute_fem()
+reference_locations <- reference_graph$get_mesh_locations()
+reference_loop <- reference_locations[, 1L] == 2L
+reference_x <- 2 * reference_locations[reference_loop, 2L]
+reference_basis <- matrix(0, nrow(reference_locations), n_ref)
+reference_basis[reference_loop, ] <- outer(reference_x, 2^reference_modes,
+    function(x, frequency) sinpi(x * frequency))
+
+# Assemble the analytical P1 load and reference projection on each solver mesh.
+meshes <- lapply(J_vector, function(J) {
+    h <- 2^-J
+    graph <- gets.graph.tadpole(h)
+    graph$compute_fem()
+    locations <- graph$get_mesh_locations()
+    loop <- locations[, 1L] == 2L
+    x <- 2 * locations[loop, 2L]
+    j <- seq_len(J - 1L)
+    z <- pi * 2^j * h / 2
+    # Modes j >= J have zero load. The sine-hat integral supplies the squared sinc factor.
+    modes <- outer(x, 2^j, function(x, frequency) sinpi(x * frequency))
+    C <- graph$mesh$C
+    load <- numeric(nrow(C))
+    load[loop] <- modes %*% (h * (sin(z) / z)^2 / j)
+    Psi <- graph$fem_basis(reference_locations)
+    list(G = graph$mesh$G, C = C, load = load,
+        projection = prepare_reference_error(Psi, reference_graph$mesh$C, reference_basis))
+})
+
+# Reuse the exact coefficients across all solver meshes for each alpha.
+forcing <- rep(1, length(time_grid$times))
+invisible(loadNamespace("rSPDE"))
+compile_sampled_solver()
+cases <- map_cases(alpha_vector, function(alpha) {
+    decay <- diffusion * omega^(alpha / 2)
+    coefficients <- -expm1(-outer(decay, reference_times)) / (reference_modes * decay)
+    vapply(meshes, function(mesh) {
+        op <- shifted_operator(mesh$G, mesh$C, alpha / 2, kappa, gamma_star,
+            m_0, time_grid$time_step, diffusion)
+        solve_evolution(op, time_grid, numeric(nrow(mesh$C)), mesh$load,
+            forcing, reference_grid, function(t) coefficients, mesh$projection)$error
+    }, numeric(1))
+}, workers = workers)
+
+# Fit the raw error and the logarithmically corrected error.
+errors <- do.call(cbind, cases)
+corrected <- J_vector * errors
+fit <- J_vector %in% fit_J
+slope <- function(e) unname(coef(lm(log10(e[fit]) ~ log10(axis[fit])))[2L])
+rates <- data.frame(alpha = alpha_vector, reference = alpha_vector,
+    raw = apply(errors, 2L, slope), corrected = apply(corrected, 2L, slope))
+
+result <- list(
+    parameters = list(alpha = alpha_vector, h = axis, m = m_0, time_steps = time_grid$time_step),
+    corrected_errors = corrected,
+    rates = rates
+)
+
+dir.create(dirname(output_file), recursive = TRUE, showWarnings = FALSE)
+saveRDS(result, output_file)
+```
+
+::: {.custom-box}
+## Results
+:::
+
+```{r load-results, eval = TRUE}
+r <- readRDS(here::here("data_files", result_name))
+corrected <- r$corrected_errors
+axis <- r$parameters$h
+alpha_plot <- r$parameters$alpha
+rates <- r$rates
+figure_dir <- here::here("figures", "cov_in_h_rough")
+pdf_dir <- here::here("data_files", "cov_in_h_rough")
+```
+
+```{r corrected-figure, fig.width = 6.3, fig.height = 4.2, out.width = "800px", eval = TRUE}
+frame <- expand.grid(row = seq_along(axis), column = seq_along(alpha_plot))
+frame$h <- axis[frame$row]
+frame$error <- as.vector(corrected)
+frame$alpha <- factor(alpha_plot[frame$column], levels = alpha_plot)
+guide <- frame
+for (a in seq_along(alpha_plot)) {
+    model <- axis^alpha_plot[a]
+    guide$error[guide$column == a] <- mean(corrected[, a] / model) * model
+}
+plot <- ggplot2::ggplot(frame, ggplot2::aes(h, error, colour = alpha, group = alpha)) +
+    ggplot2::geom_line(data = guide, linetype = "dashed") +
+    ggplot2::geom_line() + ggplot2::geom_point() +
+    ggplot2::scale_x_log10(breaks = axis, labels = function(x) paste0("1/", round(1 / x))) +
+    ggplot2::scale_y_log10() +
+    ggplot2::labs(title = "Spatial convergence", x = "$h\\quad(\\log_{10}\\mbox{ scale})$",
+        y = "$JE_{h_J}\\quad(\\log_{10}\\mbox{ scale})$",
+        subtitle = sprintf("$m_0=%d,\\quad\\tau_0=%s$", r$parameters$m,
+            convergence_latex_number(r$parameters$time_steps[1L]))) +
+    convergence_panel_style(alpha_plot)
+figure_file <- file.path(figure_dir, "corrected.png")
+save_convergence_panel(plot, figure_file, file.path(pdf_dir, "corrected.pdf"))
+show_saved_png(figure_file)
+```
+
+```{r rates, eval = TRUE}
+knitr::kable(rates[c("alpha", "reference", "corrected")], digits = 5,
+    col.names = c("$\\alpha$", "Reference slope", "$s_{h_J}$"))
+```
+
+```{r slack-message, eval = TRUE, echo = FALSE}
+library(slackr)
+source(here::here("keys.R"))
+slackr_setup(token = token) # token comes from keys.R
+rate_rows <- with(rates, sprintf("%5.1f  %10.5f  %9.5f", alpha, raw, corrected))
+slack_message <- paste(
+    c("*Rough spatial convergence (kappa = 4, mean zero)*", "Reference slope for the corrected errors: alpha",
+      "```", "alpha         raw   corrected", rate_rows, "```"),
+    collapse = "\n"
+)
+
+slackr::slackr_msg(txt = slack_message, channel = "#research")
+```
+
+::: {.custom-box}
+## References
+:::
+
+```{r, eval = TRUE, echo = FALSE}
+grateful::cite_packages(output = "paragraph", out.dir = here::here())
+```

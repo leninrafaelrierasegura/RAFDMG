@@ -1,0 +1,45 @@
+name: "RAFDMG"
+output_dir: "docs"
+exclude: ["README.md", "RAFDMG.Rproj", "renv.lock", "data_files", "purl_log.txt", "funcionality.R", "funcionality.hash", "Rplots.pdf", "section-boxes.lua"]
+navbar:
+  title: "RAFDMG"
+  left:
+    - text: "Home"
+      href: index.html
+    - text: "Contents"
+      href: contents.html
+    - text: "Functionality"
+      href: funcionality.html
+    - text: "Convergence when 𝜅 > 0"
+      menu:
+        - text: "Convergence in 𝑚"
+          href: conv_in_m.html
+        - text: "Convergence in 𝜏"
+          href: conv_in_tau.html
+        - text: "Convergence in 𝘩"
+          href: cov_in_h.html
+        - text: "Convergence in 𝘩 (rough data)"
+          href: cov_in_h_rough.html
+    - text: "Convergence when 𝜅 = 0"
+      menu:
+        - text: "Convergence in 𝑚"
+          href: kappa0_conv_in_m.html
+        - text: "Convergence in 𝜏"
+          href: kappa0_conv_in_tau.html
+        - text: "Convergence in 𝘩"
+          href: kappa0_cov_in_h.html
+    - text: "Behavior as 𝜅 vanishes"
+      href: vanishing_shift.html
+  right:
+    - icon: fa-file-pdf
+      href: https://arxiv.org/abs/2608.01932
+    - icon: fa-github
+      href: https://github.com/leninrafaelrierasegura/RAFDMG
+output:
+  html_document:
+    mathjax: "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"
+    theme: flatly
+    highlight: textmate
+    self_contained: true
+    css: style.css
+    pandoc_args: ["--lua-filter=section-boxes.lua"]

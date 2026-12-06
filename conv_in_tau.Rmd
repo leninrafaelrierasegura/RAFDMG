@@ -1,0 +1,302 @@
+---
+title: "Convergence in 𝜏 with smooth data"
+date: "Last modified: `r format(Sys.time(), '%d-%m-%Y.')`"
+output:
+  html_document:
+    mathjax: "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"
+    highlight: pygments
+    theme: flatly
+    code_folding: show # class.source = "fold-hide" to hide code and add a button to show it
+    df_print: paged
+    toc: true
+    toc_float:
+      collapsed: true
+      smooth_scroll: true
+    number_sections: true
+    fig_caption: true
+    code_download: true
+    css: visual.css
+    self_contained: true
+always_allow_html: true
+bibliography:
+  - references.bib
+  - grateful-refs.bib
+---
+
+```{r conv-in-tau-mat-report-setup, eval = TRUE, error = FALSE, purl = FALSE}
+# Add copy buttons to code blocks in the rendered HTML
+if (knitr::is_html_output()) {
+  source(here::here("clipboard.R"), local = TRUE)
+  clipboard
+}
+
+# Set the seed and defaults for the remaining chunks
+set.seed(1982)
+knitr::opts_chunk$set(
+  message = FALSE,
+  warning = FALSE,
+  echo = TRUE,
+  include = TRUE,
+  eval = FALSE,
+  cache = FALSE,
+  fig.align = "center",
+  fig.retina = 2,
+  error = TRUE,
+  collapse = FALSE
+)
+
+```
+
+```{css, echo = FALSE, eval = TRUE}
+.custom-box {
+  background-color: #f5f7fa; /* Light grey-blue background */
+  border-color: #e1e8ed; /* Light border color */
+  color: #2c3e50; /* Dark text color */
+  padding: 15px; /* Padding inside the box */
+  border-radius: 5px; /* Rounded corners */
+  margin-bottom: 20px; /* Spacing below the box */
+}
+```
+
+
+
+```{r source-if-updated, eval = TRUE, echo = FALSE, error = FALSE}
+source_if_updated <- function(name) {
+  rmd_file <- here::here(paste0(name, ".Rmd"))
+  r_file <- here::here(paste0(name, ".R"))
+  hash_file <- here::here(paste0(name, ".hash"))
+  envir <- parent.frame()
+
+  new_hash <- digest::digest(file = rmd_file, algo = "md5")
+  old_hash <- if (file.exists(hash_file)) readLines(hash_file, warn = FALSE)
+
+  if (!file.exists(r_file) || !identical(new_hash, old_hash)) {
+    extracted <- tempfile(pattern = ".solver-", tmpdir = dirname(r_file), fileext = ".R")
+    on.exit(unlink(extracted))
+    chunk_options <- knitr::opts_chunk$get()
+    on.exit(knitr::opts_chunk$restore(chunk_options), add = TRUE)
+    knitr::opts_chunk$set(engine = "R")
+    knitr::purl(rmd_file, output = extracted, quiet = TRUE, documentation = 0L)
+    sys.source(extracted, envir = envir)
+    if (!file.rename(extracted, r_file)) stop("Could not save ", r_file)
+    writeLines(new_hash, hash_file)
+  } else {
+    sys.source(r_file, envir = envir)
+  }
+}
+```
+
+```{r setup, eval = TRUE, error = FALSE}
+source_if_updated("funcionality")
+```
+
+```{r libraries, eval = TRUE}
+library(ggplot2)
+```
+
+::: {.custom-box}
+## Problem and data
+:::
+
+We solve $u_t+\nu L^{\alpha/2}u=f$ on the tadpole graph, where
+$L=\kappa^2-\Delta_\Gamma$ and $\Delta_\Gamma$ is the Kirchhoff Laplacian.
+For the smooth, mean-zero data, let $\mathcal I=\{5,\ldots,21\}\setminus\{7\}$.
+The initial condition and forcing are
+$$
+u_0(s)=\frac{10}{4}\sum_{j\in\mathcal I}e_j(s),
+\qquad f(s,t)=10\sin(\pi t)e_7(s).
+$$
+We use $\kappa=4$, $\nu=10^{-3}$, $T=1$, and $\alpha=0.9,1.0,\ldots,1.7$.
+We fix the mesh size at $h_0=10^{-3}$ and the rational order at $m_0=12$.
+The time step is $\tau=T/N$ for $N\in\{200,63,20,6,2\}$.
+
+::: {.custom-box}
+## Reference, error, and slope
+:::
+
+Let $Le_j=\lambda_j e_j$ and $a_j=\nu\lambda_j^{\alpha/2}$. The exact
+continuum solution used as the reference is
+$$
+\begin{aligned}
+u(s,t)={}\frac{10}{4}\sum_{j\in\mathcal I}\mathrm{e}^{-a_jt}e_j(s)+\frac{10}{a_7^2+\pi^2}
+  \left(a_7\sin(\pi t)-\pi\cos(\pi t)+\pi\mathrm{e}^{-a_7t}\right)e_7(s).
+\end{aligned}
+$$
+We sample the exact solution at the reference nodes $s_i^\star$ on the
+mesh with $h_\star=10^{-5}$ and at times $t_\ell^\star=\ell\tau_\star$,
+where $\tau_\star=10^{-6}$ and $N_\star=T/\tau_\star$. The vector
+$\mathbf u^\star(t)=[u(s_i^\star,t)]_i$ contains the exact nodal values.
+The matrix $\boldsymbol{\Psi}_{ij}=\psi_h^j(s_i^\star)$ evaluates the solver
+basis on the reference mesh. At each $t_\ell^\star$, choose $k(\ell)$ so
+that $t_\ell^\star\in(t_{k(\ell)-1},t_{k(\ell)}]$. The nodal difference is
+$\mathbf d_\ell=\mathbf u^\star(t_\ell^\star)-\boldsymbol{\Psi}\mathbf U_{h,m}^{k(\ell)}$.
+The sampled squared space–time error is
+$$
+E^2=\tau_\star\sum_{\ell=1}^{N_\star}
+\mathbf d_\ell^\top\mathbf C^\star\mathbf d_\ell,
+$$
+where $\mathbf C^\star$ is the consistent reference mass matrix. The
+[theory notebook](funcionality.html) describes the sparse solver.
+
+For each $\alpha$, we fit $\log_{10} E=s_\tau\log_{10}\tau+b_\tau$ by
+least squares. The dashed guides in the figure have the reference slope $1$.
+
+::: {.custom-box}
+## Parameters
+:::
+
+```{r parameters, eval = TRUE}
+T_final <- 1
+kappa <- 4
+gamma_star <- 1/3
+diffusion <- 1e-3
+alpha_vector <- seq(0.9,1.7,0.1)
+m_0 <- 12L
+tau_vector <- T_final/c(200L,63L,20L,6L,2L)
+h_0 <- 1e-3
+h_star <- 1e-5
+tau_star <- 1e-6
+initial_modes <- c(5L, 6L, 8:21)
+K <- length(initial_modes)
+initial_amplitude <- 10
+forcing_amplitude <- 10
+AAA <- 1
+OMEGA <- pi
+workers <- 9L
+result_name <- "conv_in_tau.RData"
+```
+
+::: {.custom-box}
+## Computation
+:::
+
+```{r recompute, eval=FALSE}
+output_file <- here::here("data_files", result_name)
+
+# Compile once before starting parallel cases.
+invisible(loadNamespace("rSPDE"))
+compile_sampled_solver()
+
+# Build the solver time grids and average the forcing on each one.
+time_grids <- lapply(tau_vector, function(tau) make_time_grid(T_final, tau))
+time_steps <- vapply(time_grids, function(grid) grid$time_step, numeric(1))
+g_averages <- lapply(time_grids, function(grid) average_sine_forcing(grid$times, A = AAA, omega = OMEGA))
+
+# Assemble the reference grid and the fixed solver mesh.
+overkill_graph <- gets.graph.tadpole(h = h_star)
+overkill_graph$compute_fem()
+overkill_C <- overkill_graph$mesh$C
+reference_grid <- make_time_grid(T_final = T_final, target_step = tau_star)
+
+graph <- gets.graph.tadpole(h = h_0)
+graph$compute_fem()
+data <- smooth_data(metricgraph_mesh(graph), initial_modes,
+    initial_amplitude, forcing_amplitude)
+locations <- overkill_graph$get_mesh_locations()
+Psi <- graph$fem_basis(locations)
+
+# Build the projection used to compare with the exact modal solution.
+active_modes <- sort(unique(c(initial_modes, 7L)))
+exact_basis <- mode_basis(locations, active_modes)
+error_projection <- prepare_reference_error(Psi, overkill_C, exact_basis)
+
+# Each worker runs the time-step sweep for one fractional exponent.
+cases <- map_cases(seq_along(alpha_vector), function(j) {
+    alpha <- alpha_vector[j]
+    beta <- alpha/2
+    reference <- smooth_reference(NULL, data, alpha, diffusion, AAA, OMEGA,
+        basis = exact_basis, kappa = kappa)
+    coefficients <- reference$coefficients(reference_grid$times[-1L])
+    vapply(seq_along(tau_vector), function(i) {
+        time_grid <- time_grids[[i]]
+        time_step <- time_grid$time_step
+        g_average <- g_averages[[i]]
+        op <- shifted_operator(data$G, data$C, beta, kappa, gamma_star, m_0, time_step, diffusion)
+        solve_evolution(op, time_grid, data$initial, data$spatial_load, g_average, reference_grid,
+            function(t) coefficients, error_projection)$error
+    }, numeric(1))
+}, workers = workers)
+errors_projected <- do.call(cbind, cases)
+
+# Save the errors together with the settings used for this run.
+attr(errors_projected, "coefficient_source") <- "rSPDE BRASIL"
+attr(errors_projected, "parameters") <- list(study = "tau", axis = time_steps, alpha = alpha_vector,
+    m = m_0, diffusion = diffusion, kappa = kappa, gamma_star = gamma_star, T = T_final, reference_h = h_star, reference_tau = reference_grid$time_step,
+    K = K, initial_modes = initial_modes,
+    initial_amplitude = initial_amplitude, forcing_amplitude = forcing_amplitude,
+    AAA = AAA, OMEGA = OMEGA, fixed = list(h = h_0))
+dir.create(dirname(output_file), recursive = TRUE, showWarnings = FALSE)
+save(errors_projected, file = output_file)
+```
+
+::: {.custom-box}
+## Results
+:::
+
+```{r load-results, eval = TRUE}
+load(here::here("data_files", result_name))
+tau_vector <- attr(errors_projected, "parameters")$axis
+```
+
+The reference temporal rate is one. The spatial mesh and rational order
+remain fixed throughout each refinement curve.
+
+```{r plot-results, fig.width = 6.3, fig.height = 4.2, out.width = "800px", eval = TRUE}
+figure_file <- here::here("figures", "conv_in_tau.png")
+# Average reference curves anchored at every error point, keeping the prescribed slope.
+errors <- errors_projected
+axis <- tau_vector
+alpha <- alpha_vector
+frame <- expand.grid(row = seq_along(axis), column = seq_along(alpha))
+frame$x <- axis[frame$row]
+frame$error <- as.vector(errors)
+frame$alpha <- factor(alpha[frame$column], levels = alpha)
+guide <- frame
+rate <- 1
+for (j in seq_along(alpha)) {
+    ids <- frame$column == j
+    constant <- mean(errors[, j]/axis^rate)
+    guide$error[ids] <- constant * guide$x[ids]^rate
+}
+settings <- attr(errors_projected, "parameters")
+plot <- ggplot2::ggplot(frame, ggplot2::aes(x, error, colour = alpha, group = alpha)) +
+    ggplot2::geom_line(data = guide, linetype = "dashed") +
+    ggplot2::geom_line() + ggplot2::geom_point() +
+    ggplot2::scale_x_log10(breaks = axis, labels = scales::label_scientific()) +
+    ggplot2::scale_y_log10() +
+    ggplot2::labs(title = "Temporal convergence",
+        x = "$\\tau\\quad(\\log_{10}\\mbox{ scale})$", y = "$E\\quad(\\log_{10}\\mbox{ scale})$",
+        subtitle = sprintf("$h_0=%s,\\quad m_0=%d$", convergence_latex_number(settings$fixed$h), settings$m)) +
+    convergence_panel_style(alpha)
+save_convergence_panel(plot, figure_file)
+show_saved_png(figure_file)
+```
+
+```{r rates, eval = TRUE}
+observed <- apply(errors_projected, 2, function(e)
+    unname(coef(lm(log10(e) ~ log10(tau_vector)))[2]))
+temporal_rates <- data.frame(alpha = alpha_vector, reference = 1, observed = observed)
+knitr::kable(temporal_rates, digits = 5, col.names = c("$\\alpha$", "Reference slope", "$s_\\tau$"))
+```
+
+```{r slack-message, eval = TRUE, echo = FALSE}
+library(slackr)
+source(here::here("keys.R"))
+slackr_setup(token = token) # token comes from keys.R
+rate_rows <- with(temporal_rates, sprintf("%5.1f  %9.5f", alpha, observed))
+slack_message <- paste(
+    c("*Smooth temporal convergence*", "Reference slope: 1",
+      "```", "alpha   observed", rate_rows, "```"),
+    collapse = "\n"
+)
+
+slackr::slackr_msg(txt = slack_message, channel = "#research")
+```
+
+::: {.custom-box}
+## References
+:::
+
+```{r, eval = TRUE, echo = FALSE}
+grateful::cite_packages(output = "paragraph", out.dir = here::here())
+```
